@@ -1,0 +1,54 @@
+name: Build (hosted macOS)
+
+# Builds CodeEdit on a GitHub-hosted macOS runner (ephemeral VM, no secrets)
+# and uploads the .app as an artifact. Unlike the self-hosted workflows,
+# this runs for any fork contributor without access to the maintainers' Macs.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-hosted-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build CodeEdit (Debug)
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Build CodeEdit
+        run: |
+          xcodebuild \
+            -project CodeEdit.xcodeproj \
+            -scheme CodeEdit \
+            -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -skipPackagePluginValidation \
+            build
+
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CodeEdit-Debug-${{ github.sha }}
+          path: ${{ runner.temp }}/DerivedData/Build/Products/Debug/CodeEdit.app
+          if-no-files-found: error
+          retention-days: 14
